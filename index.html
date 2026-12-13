@@ -224,6 +224,66 @@
   #monoDlg .actions { display: flex; gap: 6px; margin-top: 16px; }
   #monoDlg .actions button { padding: 5px 10px; font-size: 13px; }
   #monoDlg #monoReset { margin-right: auto; }
+  /* ===== スマホ専用（幅700px以下）。PC・タブレット横の表示は変えない ===== */
+  @media (max-width: 700px) {
+    body { font-size: 16px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    main { gap: 12px; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+    h1 { font-size: 19px; }
+    section { padding: 14px; border-radius: 12px; }
+    /* iOSは16px未満の入力欄でズームするため16pxにそろえる */
+    textarea, select, input[type=number] { font-size: 16px; }
+    textarea { padding: 10px; }
+    /* 色コードは16px未満でも、タップでズームしないよう欄を広げて収める */
+    .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(128px, 1.2fr); }
+    #hexColor { font-size: 14px; }
+    /* 指で押しやすい大きさ（44px目安） */
+    button { min-height: 44px; touch-action: manipulation; }
+    #urlBox { padding: 6px 10px; }
+    #urlBox .head { min-height: 32px; }
+    #urlBox button, .gd button { min-height: 36px; padding: 4px 14px; }
+    .unit input[type=number] { min-height: 40px; }
+    .seg span { padding: 9px 12px; font-size: 14px; }
+    .logoOpts #tone, .logoOpts #tone:hover:enabled { min-height: 40px; padding: 6px 6px; font-size: 15px; }
+    .logoOpts .seg span { padding: 9px 6px; font-size: 15px; }
+    .headRow { margin: 16px 0 6px; }
+    .logoRow { min-height: 44px; }
+    .hint { font-size: 12.5px; }
+    /* スライダーのつまみを大きく */
+    input[type=range] { height: 32px; }
+    input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; }
+    input[type=range]::-moz-range-thumb { width: 24px; height: 24px; }
+    /* トグル */
+    .switch span { width: 48px; height: 28px; border-radius: 14px; }
+    .switch span::after { width: 22px; height: 22px; top: 3px; left: 3px; }
+    .switch input:checked + span::after { left: 23px; }
+    /* ロゴの一覧は押しやすい大きさに */
+    #presets { gap: 8px; }
+    #presets button { min-height: 52px; padding: 8px 0; }
+    #presets .change, #presets .tune { width: 24px; height: 24px; right: -5px; }
+    #presets .change { bottom: -5px; } #presets .tune { top: -5px; }
+    #presets .change svg, #presets .tune svg { width: 14px; height: 14px; }
+    #logoSetBtn { min-height: 44px; padding: 4px 0 4px 10px; font-size: 14px; }
+    #logoSet button, #logoMenu button { min-height: 44px; font-size: 15px; }
+    /* プレビュー: 画面幅に合わせ、縦に取りすぎない */
+    #stage { min-height: 0; padding: 0 36px; }
+    #frame { width: min(310px, 100%); margin: 8px 0; }
+    #adjustBtn { width: 36px; height: 36px; }
+    #bubble { width: min(190px, calc(100vw - 130px)); }
+    #status { font-size: 14px; }
+    .tiles { gap: 6px; }
+    #pickColor { width: 28px; height: 28px; }
+    .content { font-size: 13px; }
+    /* 保存ボタンは大きく、画面下に常に届く */
+    #result .row { gap: 10px; margin-top: 4px; }
+    #result .row button { min-height: 50px; font-weight: 600; }
+    #png:enabled { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    /* ダイアログ: 画面に収め、ボタンを大きく */
+    #cropDlg, #monoDlg { width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+    #cropDlg button, #monoDlg button { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+    #cropDlg .actions, #monoDlg .actions { gap: 8px; }
+    #monoDlg label { min-height: 36px; }
+    #monoDlg input[type=checkbox] { width: 20px; height: 20px; }
+  }
 </style>
 </head>
 <body>
