@@ -179,6 +179,27 @@
   #logoMenu button:hover, #logoMenu button:focus-visible { background: #f0f2f4; }
   #logoMenu button.danger { color: #b42318; }
   #logoMenu svg { width: 14px; height: 14px; flex: none; }
+  #presets button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #presets img { pointer-events: none; -webkit-touch-callout: none; }
+  #cropDlg { width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px; border: 1px solid #c4c9cf; border-radius: 10px; color: #1f2328; font-size: 13px; }
+  #cropDlg::backdrop { background: rgba(0,0,0,.35); }
+  #cropDlg h2 { margin: 0 0 12px; font-size: 15px; }
+  #cropStage { position: relative; overflow: hidden; width: fit-content; margin: 0 auto; line-height: 0; touch-action: none; background: repeating-conic-gradient(#e6e8eb 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+  #cropImg { pointer-events: none; -webkit-touch-callout: none; }
+  #cropBox { position: absolute; box-sizing: border-box; border: 2px solid #1f6feb; box-shadow: 0 0 0 999px rgba(0,0,0,.45); cursor: move; }
+  #cropBox i { position: absolute; width: 28px; height: 28px; }
+  #cropBox i::after { content: ''; position: absolute; width: 12px; height: 12px; background: #1f6feb; border: 2px solid #fff; box-sizing: border-box; }
+  #cropBox [data-corner=nw] { left: -2px; top: -2px; cursor: nwse-resize; }
+  #cropBox [data-corner=ne] { right: -2px; top: -2px; cursor: nesw-resize; }
+  #cropBox [data-corner=sw] { left: -2px; bottom: -2px; cursor: nesw-resize; }
+  #cropBox [data-corner=se] { right: -2px; bottom: -2px; cursor: nwse-resize; }
+  #cropBox [data-corner=nw]::after { left: 0; top: 0; }
+  #cropBox [data-corner=ne]::after { right: 0; top: 0; }
+  #cropBox [data-corner=sw]::after { left: 0; bottom: 0; }
+  #cropBox [data-corner=se]::after { right: 0; bottom: 0; }
+  #cropDlg .actions { display: flex; gap: 6px; margin-top: 16px; }
+  #cropDlg .actions button { padding: 5px 10px; font-size: 13px; }
+  #cropDlg #cropReset { margin-right: auto; }
   #monoDlg { width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px; border: 1px solid #c4c9cf; border-radius: 10px; color: #1f2328; font-size: 13px; }
   #monoDlg::backdrop { background: rgba(0,0,0,.35); }
   #monoDlg h2 { margin: 0 0 12px; font-size: 15px; }
@@ -301,6 +322,12 @@
     </div>
   </section>
 </main>
+
+<dialog id="cropDlg" aria-labelledby="cropTitle">
+  <h2 id="cropTitle">切り抜き</h2>
+  <div id="cropStage"><img id="cropImg" alt="切り抜く画像"><div id="cropBox"><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div></div>
+  <div class="actions"><button type="button" id="cropReset">全体に戻す</button><button type="button" id="cropCancel">やめる</button><button type="button" id="cropOk">決定</button></div>
+</dialog>
 
 <dialog id="monoDlg" aria-labelledby="monoTitle">
   <h2 id="monoTitle">単色化の調整</h2>
@@ -1131,6 +1158,7 @@ function updateLogoButtons() {
     const img = document.createElement('img');
     img.src = icon.url;
     img.alt = '';
+    img.draggable = false;
     if (icon.tile) { img.style.background = icon.tile; img.style.padding = '5px'; }
     button.replaceChildren(img);
     if (!b) button.insertAdjacentHTML('beforeend', CHANGE_MARK + (mono ? tuneMark(uploads[i].opts) : ''));
@@ -1288,7 +1316,7 @@ async function loadSvg(file) {
 }
 
 // PNGは透明な余白を切り取り、長い辺を600pxまでに縮めて使う
-const PNG_MAX = 600;
+const PNG_MAX = 900; // 切り抜いても粗くなりにくい大きさで保存する
 async function loadPng(src) {
   const image = (await readImage(src)).img;
   const w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
@@ -1363,12 +1391,41 @@ function setMono(i, opts) {
   return storeMono(list);
 }
 
+// 切り抜きは元の画像を残したまま、範囲（0〜1の割合）だけを保存する
+const CROP_STORE = 'qr-own-crop';
+function savedCrop() {
+  try { return JSON.parse(localStorage.getItem(CROP_STORE)) || []; } catch { return []; }
+}
+function storeCrop(list) {
+  try { localStorage.setItem(CROP_STORE, JSON.stringify(list)); return true; } catch { return false; }
+}
+function cropIcon(icon, r) {
+  const w = icon.w * r.w, h = icon.h * r.h, scale = 600 / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  canvas.getContext('2d').drawImage(icon.img, -icon.w * r.x * scale, -icon.h * r.y * scale, icon.w * scale, icon.h * scale);
+  return { url: canvas.toDataURL(), img: canvas, w: canvas.width, h: canvas.height };
+}
+function setCrop(i, rect) {
+  const u = uploads[i];
+  u.full = u.full || u.color;
+  u.crop = rect;
+  u.color = rect ? cropIcon(u.full, rect) : u.full;
+  u.mono = makeMono(u.color, u.opts || MONO_DEFAULT);
+  const list = savedCrop();
+  list[i] = rect;
+  return storeCrop(list);
+}
+
 async function restoreLogos() {
   const list = savedLogos();
   for (let i = 0; i < MAX_OWN && list[i]; i++) {
     try {
       uploads[i] = list[i].startsWith('data:image/png') ? await loadPng(list[i])
         : await loadSvg(new File([list[i]], 'logo.svg', { type: 'image/svg+xml' }));
+      const crop = savedCrop()[i];
+      if (crop) setCrop(i, crop);
       const opts = savedMono()[i];
       if (opts) setMono(i, opts);
     } catch { break; }
@@ -1381,6 +1438,9 @@ function removeLogo(i) {
   const monoList = savedMono();
   monoList.splice(i, 1);
   storeMono(monoList);
+  const cropList = savedCrop();
+  cropList.splice(i, 1);
+  storeCrop(cropList);
   try {
     const list = savedLogos();
     list.splice(i, 1);
@@ -1405,6 +1465,7 @@ function openLogoMenu(i, x, y) {
   const icon = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const items = [
     ['', icon('M8 2a6 6 0 1 0 0 12a6 6 0 0 0 0-12M8 2v12M8 5h4M8 8h6M8 11h4') + '単色化を調整', () => { choice = `own${i}`; mono = true; render(); openMonoDialog(i); }],
+    ['', icon('M4 1v11h11M1 4h11v11') + '切り抜き', () => { choice = `own${i}`; render(); openCropDialog(i); }],
     ['', icon('M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5h-2.5') + '変更', () => { pickSlot = i; $('logo').click(); }],
     ['danger', icon('M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4') + '削除', () => removeLogo(i)]
   ];
@@ -1433,6 +1494,33 @@ $('presets').addEventListener('contextmenu', e => {
   // キーボードから開いた場合は、ボタンの下に出す
   openLogoMenu(i, e.clientX || box.left, e.clientY || box.bottom);
 });
+// iPhoneは長押しで contextmenu が起きないため、指で触れた時間で判定する
+let pressTimer, pressAt, longPressed = false;
+const cancelPress = () => clearTimeout(pressTimer);
+$('presets').addEventListener('pointerdown', e => {
+  longPressed = false;
+  cancelPress();
+  const button = e.target.closest('button');
+  const i = button ? ownIndex(button.dataset.id) : -1;
+  if (e.pointerType === 'mouse' || i < 0 || !uploads[i]) return;
+  pressAt = [e.clientX, e.clientY];
+  pressTimer = setTimeout(() => {
+    longPressed = true;
+    const box = button.getBoundingClientRect();
+    openLogoMenu(i, box.left, box.bottom + 4);
+  }, 500);
+});
+$('presets').addEventListener('pointermove', e => {
+  if (pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 10) cancelPress();
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('presets').addEventListener(type, cancelPress);
+// 長押しのあと指を離したときのクリックは無視する
+$('presets').addEventListener('click', e => {
+  if (!longPressed) return;
+  longPressed = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#logoMenu')) closeLogoMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLogoMenu(); });
 window.addEventListener('resize', closeLogoMenu);
@@ -1446,19 +1534,69 @@ $('logo').addEventListener('change', async e => {
   try {
     const { logo: loaded, stored } = await loadLogo(file);
     uploads[slot] = loaded;
-    setMono(slot, null); // ファイルを入れ替えたら、調整は最初の状態に戻す
+    setCrop(slot, null); // ファイルを入れ替えたら、切り抜きと調整は最初の状態に戻す
+    setMono(slot, null);
     choice = `own${slot}`;
     const saved = saveLogo(slot, stored);
     render();
     if (!saved) show('warn', 'ロゴを保存できないため、再読み込みで消えます。');
   } catch {
-    show('ng', '画像を読み込めませんでした。zipは展開して、SVGかPNGを選んでください。');
+    show('ng', '画像を読み込めませんでした。zipは展開して、画像ファイルを選んでください。');
     $('status').scrollIntoView({ block: 'nearest' }); // スマホでは状態の表示が画面の外にある
   }
 });
 
 for (const input of document.querySelectorAll('#logoOn, input[name=ratio], input[name=comp], input[name=level]')) input.addEventListener('change', render);
 $('tone').addEventListener('click', () => { mono = !mono; render(); });
+
+// 切り抜きダイアログ。枠を動かすか、四隅を引いて範囲を決める
+let cropSlot = 0, cropRect, cropDrag;
+function drawCropBox() {
+  for (const [prop, key] of [['left', 'x'], ['top', 'y'], ['width', 'w'], ['height', 'h']]) $('cropBox').style[prop] = `${cropRect[key] * 100}%`;
+}
+function openCropDialog(i) {
+  cropSlot = i;
+  const u = uploads[i], full = u.full || u.color, k = Math.min(240 / full.w, 240 / full.h);
+  $('cropImg').src = full.url;
+  $('cropImg').style.width = `${full.w * k}px`;
+  $('cropImg').style.height = `${full.h * k}px`;
+  cropRect = { ...(u.crop || { x: 0, y: 0, w: 1, h: 1 }) };
+  drawCropBox();
+  $('cropDlg').showModal();
+}
+$('cropStage').addEventListener('pointerdown', e => {
+  const corner = e.target.dataset.corner;
+  if (!corner && e.target !== $('cropBox')) return;
+  e.preventDefault();
+  $('cropStage').setPointerCapture(e.pointerId);
+  cropDrag = { corner, x: e.clientX, y: e.clientY, from: { ...cropRect } };
+});
+$('cropStage').addEventListener('pointermove', e => {
+  if (!cropDrag) return;
+  const size = $('cropStage').getBoundingClientRect(), { corner, from } = cropDrag;
+  const dx = (e.clientX - cropDrag.x) / size.width, dy = (e.clientY - cropDrag.y) / size.height;
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v)), MIN = 0.1;
+  if (!corner) {
+    cropRect.x = clamp(from.x + dx, 0, 1 - from.w);
+    cropRect.y = clamp(from.y + dy, 0, 1 - from.h);
+  } else {
+    let left = from.x, top = from.y, right = from.x + from.w, bottom = from.y + from.h;
+    if (corner.includes('w')) left = clamp(left + dx, 0, right - MIN); else right = clamp(right + dx, left + MIN, 1);
+    if (corner.includes('n')) top = clamp(top + dy, 0, bottom - MIN); else bottom = clamp(bottom + dy, top + MIN, 1);
+    cropRect = { x: left, y: top, w: right - left, h: bottom - top };
+  }
+  drawCropBox();
+});
+for (const type of ['pointerup', 'pointercancel']) $('cropStage').addEventListener(type, () => { cropDrag = null; });
+$('cropReset').addEventListener('click', () => { cropRect = { x: 0, y: 0, w: 1, h: 1 }; drawCropBox(); });
+$('cropCancel').addEventListener('click', () => $('cropDlg').close());
+$('cropOk').addEventListener('click', () => {
+  const { x, y, w, h } = cropRect;
+  const saved = setCrop(cropSlot, w > 0.999 && h > 0.999 ? null : { x, y, w, h });
+  $('cropDlg').close();
+  render();
+  if (!saved) show('warn', '切り抜きを保存できないため、再読み込みで戻ります。');
+});
 
 // 単色化の調整ダイアログ。「決定」を押すまではロゴを変えない
 let monoSlot = 0;
@@ -1491,7 +1629,7 @@ $('monoOk').addEventListener('click', () => {
 
 async function initLogos() {
   render(); // 画像の読み込みを待たずに空の四角を出す
-  $('logo').accept = '.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg';
+  $('logo').accept = 'image/*,.svg'; // PNG・JPEG・WebP・GIFなど、ブラウザが表示できる画像
   const own = Array.from({ length: MAX_OWN }, (_, i) => [`own${i}`, MAX_OWN > 1 ? `独自ファイル${i + 1}（SVG・PNG）` : `独自ファイル（SVG・PNG）`]);
   for (const [id, name] of [...SNS_LOGOS.map(b => [b.id, b.name]), ...own]) {
     const button = document.createElement('button');
