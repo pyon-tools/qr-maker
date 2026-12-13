@@ -84,6 +84,12 @@
   .unit input[type=number] { width: calc(5ch + 60px); padding: 1px 6px; text-align: center; }
   .unit input::-webkit-inner-spin-button { margin-left: 28px; }
   .unit span { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  /* 指で操作する端末は増減ボタンが出ないため、「mm」の分の余白を空けて数字と重ならないようにする */
+  @media (hover: none), (pointer: coarse) {
+    .unit input[type=number] { appearance: textfield; -moz-appearance: textfield; padding-right: 36px; }
+    .unit input::-webkit-inner-spin-button, .unit input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .unit span { right: 12px; }
+  }
   #urlBox { margin-top: 6px; padding: 4px 8px; font-size: 13px; border-radius: 6px; }
   #urlBox .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
   #urlBox button { padding: 1px 10px; }
@@ -1265,7 +1271,6 @@ const withMono = color => ({ color, mono: makeMono(color, MONO_DEFAULT) });
 
 // SVGのロゴを読み込む。寸法のないSVGには viewBox の大きさを持たせる
 async function loadSvg(file) {
-  if (!/\.svg$/i.test(file.name)) throw new Error('not svg');
   const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
   const root = doc.documentElement;
   if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw new Error('not svg');
@@ -1317,7 +1322,9 @@ async function loadPng(src) {
 
 // 選んだファイルを読み込み、ロゴと、保存する文字列を返す
 async function loadLogo(file) {
-  if (/\.png$/i.test(file.name)) {
+  // スマホはファイル名に拡張子がないことがあるため、名前だけでなく中身でも見分ける
+  const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name) || (await file.slice(0, 1024).text()).includes('<svg');
+  if (!isSvg) { // PNG・JPEGなどの画像（写真から選ぶとJPEGになることがある）
     const source = URL.createObjectURL(file);
     try {
       const logo = await loadPng(source);
@@ -1445,7 +1452,8 @@ $('logo').addEventListener('change', async e => {
     render();
     if (!saved) show('warn', 'ロゴを保存できないため、再読み込みで消えます。');
   } catch {
-    show('ng', 'SVG・PNGファイルを読み込めませんでした。');
+    show('ng', '画像を読み込めませんでした。zipは展開して、SVGかPNGを選んでください。');
+    $('status').scrollIntoView({ block: 'nearest' }); // スマホでは状態の表示が画面の外にある
   }
 });
 
@@ -1483,7 +1491,7 @@ $('monoOk').addEventListener('click', () => {
 
 async function initLogos() {
   render(); // 画像の読み込みを待たずに空の四角を出す
-  $('logo').accept = '.svg,.png,image/svg+xml,image/png';
+  $('logo').accept = '.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg';
   const own = Array.from({ length: MAX_OWN }, (_, i) => [`own${i}`, MAX_OWN > 1 ? `独自ファイル${i + 1}（SVG・PNG）` : `独自ファイル（SVG・PNG）`]);
   for (const [id, name] of [...SNS_LOGOS.map(b => [b.id, b.name]), ...own]) {
     const button = document.createElement('button');
