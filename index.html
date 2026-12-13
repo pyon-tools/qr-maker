@@ -1182,7 +1182,7 @@ const tone = () => (mono ? 'mono' : 'color');
 const ratio = () => Number(document.querySelector('input[name=ratio]:checked').value) / 100;
 const brand = () => SNS_LOGOS.find(b => b.id === choice);
 // 独自ロゴの追加前は「＋ SVG」、追加後は右下に変更の印を付ける
-const ADD_MARK = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 1v11M11.5 6.5h11" fill="none" stroke="#1f2328" stroke-width="2.2" stroke-linecap="round"/><g text-anchor="middle" font-size="11" font-weight="600" fill="#1f2328"><text x="17" y="23">SVG</text><text x="17" y="34">PNG</text></g></svg>';
+const ADD_MARK = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 9v16M9 17h16" fill="none" stroke="#1f2328" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const CHANGE_MARK = '<span class="change" title="ファイルを変更"><svg viewBox="0 0 16 16" fill="none" stroke="#1f2328" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5h-2.5"/></svg></span>';
 
 // 単色化の調整ボタン。未調整（青）と調整済み（白）を色で示す
