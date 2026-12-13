@@ -2,6 +2,8 @@
 
 ブラウザ上で動作する、ロゴ入りQRコード作成ツールです。
 
+**Web版**：https://pyon-tools.github.io/qr-maker/
+
 ## 概要
 
 | 項目 | 内容 |
